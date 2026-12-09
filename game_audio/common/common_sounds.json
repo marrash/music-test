@@ -1,0 +1,12 @@
+{
+  "description": "公版音效：每一款遊戲都應該有。清單來源為 Test Plan「音效」分頁第 36～66 列；基準檔目前取自 99918（2026-12-09），拿到官方檔後直接替換 audio/ 內同名檔案即可。",
+  "bundle": "baseAudio",
+  "sounds": [
+    { "name": "sfx_bet_click", "when": "BET − / + 點擊" },
+    { "name": "sfx_btn_click", "when": "一般按鈕點擊（MENU、AUTO、HELP、Promo、Blitz…）" },
+    { "name": "sfx_btn_cancel", "when": "關閉 / 返回（X）" },
+    { "name": "sfx_turbo_click", "when": "閃電 / Turbo 模式切換" },
+    { "name": "sfx_buy_feature_click", "when": "點擊幸運一擊按鈕" },
+    { "name": "sfx_buy_click", "when": "購買特色頁面內點擊購買" }
+  ]
+}
