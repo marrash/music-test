@@ -60,6 +60,16 @@ node compare.mjs ../99918 downloaded/99918 reports
 - 遊戲規格資料夾若也放了同名檔案，以遊戲規格為準。
 - 不想檢查公版：加 `--no-common`；用別的公版資料夾：`--common <資料夾>`。
 
+#### 公版 Blitz
+
+Blitz 的 10 個音效（`logo`、`button`、`window`、`BarIn`、`xtraBet`、`w1`～`w3`、`M1_v3`、`M2_v3`）也是公版，報告中獨立成「公版 Blitz」一區，不會再出現在「遊戲有、規格沒有」。
+
+- 只在遊戲有 `blitz` 資源時檢查；遊戲沒有 Blitz 時報告會註明「未檢查」。
+- 只和遊戲的 `blitz` bundle 比對（名稱如 `button`、`logo` 太通用，避免配到別的 bundle）。
+- 基準檔：`common/audio/blitz/`，目前取自 99918。
+
+`common_sounds.json` 的 `sets` 每一組是一區：`bundle` 為遊戲中的 bundle、`dir` 為基準檔資料夾、`optional: true` 表示遊戲有該 bundle 才檢查。之後要加別的公版組（例如 Jackpot）照這個格式加一組即可。
+
 報告輸出在 `reports/<時間>/`：`report.html`（可直接在瀏覽器試聽）、`report.csv`、`report.json`。
 
 門檻在 `compare.mjs` 開頭的 `TH` 調整。

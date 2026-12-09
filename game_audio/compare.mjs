@@ -230,19 +230,31 @@ async function main() {
       console.warn(`找不到公版清單 ${listFile}，略過公版檢查`);
     }
   }
-  if (common) {
-    const audioDir = path.join(commonDir, "audio");
-    const files = await walk(audioDir).catch(() => []);
-    for (const snd of common.sounds) {
-      if (spec.some((s) => s.name === snd.name)) {
+  // 舊格式（頂層 bundle + sounds）視為單一組
+  const sets = !common ? [] : common.sets || [{ id: "common", title: "公版音效", bundle: common.bundle, dir: "audio", sounds: common.sounds }];
+  const skippedSets = [];
+  for (const set of sets) {
+    if (set.optional && !manifest.clips.some((c) => c.bundle === set.bundle)) {
+      skippedSets.push(set);
+      console.log(`  遊戲沒有 ${set.bundle} 資源，略過「${set.title}」`);
+      continue;
+    }
+    const audioDir = path.join(commonDir, set.dir || "audio");
+    const files = (await fs.readdir(audioDir).catch(() => []))
+      .filter((n) => AUDIO_EXT.has(path.extname(n).toLowerCase()))
+      .map((n) => path.join(audioDir, n));
+    for (const snd of set.sounds) {
+      // 只有沒限定 bundle 的舊式公版才讓遊戲規格同名檔覆蓋
+      if (!set.optional && spec.some((s) => s.group === "game" && s.name === snd.name)) {
         console.log(`  公版 ${snd.name} 在遊戲規格資料夾也有，以遊戲規格為準`);
         continue;
       }
       const f = files.find((p) => path.basename(p, path.extname(p)) === snd.name);
-      spec.push({ group: "common", name: snd.name, when: snd.when, ...(f ? await analyze(f) : { file: null }) });
+      spec.push({ group: set.id, set, name: snd.name, when: snd.when, ...(f ? await analyze(f) : { file: null }) });
     }
   }
-  const nCommon = spec.filter((s) => s.group === "common").length;
+  const setBundles = new Set(sets.map((s) => s.bundle));
+  const nCommon = spec.filter((s) => s.group !== "game").length;
   console.log(`規格音檔 ${spec.length - nCommon} 個 + 公版 ${nCommon} 個，遊戲音檔 ${manifest.clips.length} 個，分析中…`);
   const game = [];
   for (const c of manifest.clips) {
@@ -253,16 +265,18 @@ async function main() {
   const results = [];
   const usedGame = new Set();
   for (const s of spec) {
-    const same = game.filter((g) => g.name === s.name);
-    // 同名時：公版優先配 baseAudio，遊戲音效優先配其他 bundle
-    const isCommonBundle = (x) => common && x.bundle === common.bundle;
-    const g = same.find((x) => isCommonBundle(x) === (s.group === "common")) || same[0];
+    // optional 組（如 blitz）只跟自己的 bundle 配對，避免 logo / button 這類通用名稱配錯
+    const same = game.filter((g) => g.name === s.name && (!s.set?.optional || g.bundle === s.set.bundle));
+    // 同名時：公版優先配自己的 bundle，遊戲音效優先配非公版 bundle
+    const g = s.set
+      ? same.find((x) => x.bundle === s.set.bundle) || same[0]
+      : same.find((x) => !setBundles.has(x.bundle)) || same[0];
     const row = {
       group: s.group,
       name: s.name,
       when: s.when,
       specPath: s.file,
-      specFile: s.file ? path.relative(s.group === "common" ? commonDir : specDir, s.file) : null,
+      specFile: s.file ? path.relative(s.set ? commonDir : specDir, s.file) : null,
       specDuration: r3(s.duration),
       gameBundle: g?.bundle ?? null,
       gameUrl: g?.url ?? null,
@@ -331,25 +345,27 @@ async function main() {
     .map((g) => ({ name: g.name, bundle: g.bundle, duration: r3(g.duration), url: g.url }));
 
   const summary = {};
-  const groupSummary = { common: {}, game: {} };
+  const groupSummary = { game: {} };
   for (const r of results) {
     summary[r.status] = (summary[r.status] || 0) + 1;
+    groupSummary[r.group] ??= {};
     groupSummary[r.group][r.status] = (groupSummary[r.group][r.status] || 0) + 1;
   }
+  const commonSets = sets.map((set) => ({ id: set.id, title: set.title, bundle: set.bundle, note: set.note, optional: !!set.optional, skipped: skippedSets.includes(set) }));
 
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15);
   const outDir = path.join(outRoot, stamp);
   await fs.mkdir(outDir, { recursive: true });
-  const report = { generatedAt: new Date().toISOString(), specDir, commonDir: common ? commonDir : null, gameDir, gameRoot: manifest.root, thresholds: TH, summary, groupSummary, results, extras };
+  const report = { generatedAt: new Date().toISOString(), specDir, commonDir: common ? commonDir : null, gameDir, gameRoot: manifest.root, thresholds: TH, summary, groupSummary, commonSets, results, extras };
   await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
   await fs.writeFile(path.join(outDir, "report.csv"), "﻿" + toCsv(results));
   await fs.writeFile(path.join(outDir, "report.html"), toHtml(report, outDir));
 
-  if (common) console.log("公版音效:", groupSummary.common);
+  for (const set of commonSets) if (!set.skipped) console.log(`${set.title}:`, groupSummary[set.id] || {});
   console.log("遊戲音效:", groupSummary.game);
   console.log(`遊戲有但規格沒有: ${extras.length} 個`);
   for (const r of results.filter((r) => !["IDENTICAL", "MATCH", "PRESENT"].includes(r.status)))
-    console.log(`  [${r.status}] ${r.group === "common" ? "(公版) " : ""}${r.name}: ${r.reasons.join("；")}`);
+    console.log(`  [${r.status}] ${r.group !== "game" ? `(${sets.find((x) => x.id === r.group)?.title}) ` : ""}${r.name}: ${r.reasons.join("；")}`);
   console.log(`報告: ${path.join(outDir, "report.html")}`);
 }
 
@@ -372,7 +388,6 @@ ${sortRows(rs).map((r) => `<tr><td><span class="chip s-${r.status}">${label[r.st
 <td>${esc(r.reasons.join("；"))}${r.note ? `<div class="mut">${esc(r.note)}</div>` : ""}</td>
 <td>${r.specPath ? `<audio controls preload="none" src="${esc(specSrc(r))}"></audio>` : ""}</td><td>${r.gameUrl ? `<audio controls preload="none" src="${esc(r.gameUrl)}"></audio>` : ""}</td></tr>`).join("\n")}
 </tbody></table></div>`;
-  const commonRows = rep.results.filter((r) => r.group === "common");
   const gameRows = rep.results.filter((r) => r.group === "game");
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>音檔比對報告</title><style>
@@ -388,7 +403,11 @@ audio{height:28px;width:180px}code{font-size:12px}
 </style></head><body>
 <h1>音檔比對報告</h1>
 <div class="mut">產生時間 ${esc(rep.generatedAt)}<br>遊戲規格：<code>${esc(rep.specDir)}</code>${rep.commonDir ? `<br>公版基準：<code>${esc(rep.commonDir)}</code>` : ""}<br>遊戲：<code>${esc(rep.gameRoot)}</code></div>
-${commonRows.length ? `<h2>公版音效（${commonRows.length}）</h2><div class="chips">${chipsOf(rep.groupSummary.common)}</div>${table(commonRows)}` : ""}
+${rep.commonSets.map((set) => {
+  if (set.skipped) return `<h2>${esc(set.title)}</h2><p class="mut">遊戲沒有 ${esc(set.bundle)} 資源，未檢查。</p>`;
+  const rs = rep.results.filter((r) => r.group === set.id);
+  return `<h2>${esc(set.title)}（${rs.length}）</h2>${set.note ? `<div class="mut">${esc(set.note)}</div>` : ""}<div class="chips">${chipsOf(rep.groupSummary[set.id] || {})}</div>${table(rs)}`;
+}).join("")}
 <h2>遊戲音效（${gameRows.length}）</h2><div class="chips">${chipsOf(rep.groupSummary.game)}</div>${table(gameRows)}
 <h2>遊戲有、規格沒有（${rep.extras.length}）</h2>
 <div class="wrap"><table><thead><tr><th>名稱</th><th>bundle</th><th>長度(s)</th><th>試聽</th></tr></thead><tbody>

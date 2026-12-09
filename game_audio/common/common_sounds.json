@@ -1,12 +1,39 @@
 {
-  "description": "公版音效：每一款遊戲都應該有。清單來源為 Test Plan「音效」分頁第 36～66 列；基準檔目前取自 99918（2026-12-09），拿到官方檔後直接替換 audio/ 內同名檔案即可。",
-  "bundle": "baseAudio",
-  "sounds": [
-    { "name": "sfx_bet_click", "when": "BET − / + 點擊" },
-    { "name": "sfx_btn_click", "when": "一般按鈕點擊（MENU、AUTO、HELP、Promo、Blitz…）" },
-    { "name": "sfx_btn_cancel", "when": "關閉 / 返回（X）" },
-    { "name": "sfx_turbo_click", "when": "閃電 / Turbo 模式切換" },
-    { "name": "sfx_buy_feature_click", "when": "點擊幸運一擊按鈕" },
-    { "name": "sfx_buy_click", "when": "購買特色頁面內點擊購買" }
+  "description": "公版音效。清單來源為 Test Plan「音效」分頁第 36～66 列與 Blitz 公版資源；基準檔目前取自 99918（2026-12-09），拿到官方檔後直接替換 audio/ 內同名檔案即可。",
+  "sets": [
+    {
+      "id": "common",
+      "title": "公版音效",
+      "bundle": "baseAudio",
+      "dir": "audio",
+      "sounds": [
+        { "name": "sfx_bet_click", "when": "BET − / + 點擊" },
+        { "name": "sfx_btn_click", "when": "一般按鈕點擊（MENU、AUTO、HELP、Promo、Blitz…）" },
+        { "name": "sfx_btn_cancel", "when": "關閉 / 返回（X）" },
+        { "name": "sfx_turbo_click", "when": "閃電 / Turbo 模式切換" },
+        { "name": "sfx_buy_feature_click", "when": "點擊幸運一擊按鈕" },
+        { "name": "sfx_buy_click", "when": "購買特色頁面內點擊購買" }
+      ]
+    },
+    {
+      "id": "blitz",
+      "title": "公版 Blitz",
+      "bundle": "blitz",
+      "dir": "audio/blitz",
+      "optional": true,
+      "note": "只在遊戲有 blitz 資源時檢查；只和遊戲的 blitz bundle 比對",
+      "sounds": [
+        { "name": "logo" },
+        { "name": "button" },
+        { "name": "window" },
+        { "name": "BarIn" },
+        { "name": "xtraBet" },
+        { "name": "w1" },
+        { "name": "w2" },
+        { "name": "w3" },
+        { "name": "M1_v3" },
+        { "name": "M2_v3" }
+      ]
+    }
   ]
 }
